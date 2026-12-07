@@ -1,5 +1,7 @@
 # @pushee/capacitor
 
+[![CI](https://github.com/pusheedotio/pushee-capacitor/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pusheedotio/pushee-capacitor/actions/workflows/ci.yml)
+
 Pushee push notifications for Capacitor apps (Ionic, Vue, React, Angular, plain TypeScript), through [Pushee](https://pushee.io), the EU-hosted OneSignal alternative. One TypeScript API on three platforms:
 
 | Platform | Bridges | Delivers through |

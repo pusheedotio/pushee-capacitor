@@ -1,0 +1,131 @@
+name: CI
+
+# The plugin bridges the Pushee Swift and Android SDKs. The jobs check them out next to the plugin
+# (swift/, android/), the layout scripts/sync-swift-sdk.mjs and android/settings.gradle expect:
+# the npm package bundles the Swift SDK's sources (ios/Vendor, copied on npm pack) and the Android
+# build compiles against the Android SDK version named in android/build.gradle.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: Git ref to test (the release workflow passes the tag)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ inputs.ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The Swift SDK release whose sources the npm package bundles (keep in step with the CHANGELOG).
+  SWIFT_SDK_TAG: '1.2.0'
+
+jobs:
+  test:
+    name: TypeScript (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
+          path: capacitor
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository_owner }}/pushee-swift
+          ref: ${{ env.SWIFT_SDK_TAG }}
+          path: swift
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: capacitor/package-lock.json
+      - working-directory: capacitor
+        run: npm ci
+      - name: Lint (type check)
+        working-directory: capacitor
+        run: npm run lint
+      - name: Test
+        working-directory: capacitor
+        run: npm test
+      - name: Build
+        working-directory: capacitor
+        run: npm run build
+      - name: Package contents (bundles the Swift SDK)
+        if: matrix.node == 24
+        working-directory: capacitor
+        run: |
+          npm pack --dry-run 2>&1 | tee "$RUNNER_TEMP/pack.txt"
+          grep -q 'ios/Vendor/PusheeCore/' "$RUNNER_TEMP/pack.txt"
+
+  android:
+    name: Android library build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
+          path: capacitor
+      - name: Android SDK version the plugin compiles against
+        id: android-sdk
+        run: |
+          version="$(sed -nE "s/.*pusheeAndroidVersion.*: '([0-9][^']*)'.*/\1/p" capacitor/android/build.gradle | head -n 1)"
+          [ -n "$version" ] || { echo "::error::pusheeAndroidVersion not found in android/build.gradle"; exit 1; }
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository_owner }}/pushee-android
+          ref: ${{ steps.android-sdk.outputs.tag }}
+          path: android
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: capacitor/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v5
+      - working-directory: capacitor
+        run: npm ci
+      - name: Assemble (release)
+        working-directory: capacitor/android
+        run: ./gradlew --no-daemon assembleRelease
+
+  ios:
+    name: iOS build (Swift package)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
+          path: capacitor
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository_owner }}/pushee-swift
+          ref: ${{ env.SWIFT_SDK_TAG }}
+          path: swift
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: capacitor/package-lock.json
+      - working-directory: capacitor
+        run: npm ci
+      - name: Build for iOS
+        working-directory: capacitor
+        run: npm run verify:ios
