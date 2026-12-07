@@ -1,0 +1,17 @@
+// Standalone build of the plugin (npm run verify:android). In an app, Capacitor includes this
+// module itself and this file is not used.
+rootProject.name = 'pushee-capacitor'
+
+// What an app's capacitor.settings.gradle does: Capacitor's Android library from node_modules.
+include ':capacitor-android'
+project(':capacitor-android').projectDir = new File('../node_modules/@capacitor/android/capacitor')
+
+// Inside the monorepo, build against the Android SDK sources instead of Maven Central.
+if (file('../../android/settings.gradle.kts').exists()) {
+    includeBuild('../../android') {
+        dependencySubstitution {
+            substitute(module('io.pushee:pushee-android')).using(project(':pushee'))
+            substitute(module('io.pushee:pushee-core')).using(project(':pushee-core'))
+        }
+    }
+}

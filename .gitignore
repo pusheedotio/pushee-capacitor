@@ -1,0 +1,15 @@
+node_modules/
+dist/
+*.tgz
+# The Swift SDK sources, copied from ../swift by `npm run sync:ios` (and on npm pack).
+ios/Vendor/
+.build/
+.swiftpm/
+android/build/
+android/.gradle/
+android/local.properties
+example/node_modules/
+example/dist/
+example/ios/
+example/android/
+Package.resolved

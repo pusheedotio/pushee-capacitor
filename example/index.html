@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Pushee example</title>
+    <style>
+      body { font: 16px system-ui, sans-serif; margin: 0; padding: env(safe-area-inset-top) 16px 16px; }
+      button { display: block; width: 100%; margin: 8px 0; padding: 12px; font-size: 16px; }
+      input { width: 100%; padding: 10px; font-size: 16px; box-sizing: border-box; }
+      #log { font: 13px ui-monospace, monospace; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <h1>Pushee example</h1>
+    <p>Subscriber: <span id="subscriber">not registered yet</span></p>
+    <button id="permission">Ask for notification permission</button>
+    <input id="external-id" value="user-42" autocapitalize="off" />
+    <button id="login">Log in</button>
+    <button id="logout">Log out (removes tag plan)</button>
+    <button id="tags">Tag plan=pro, level=7</button>
+    <button id="event">Track purchase (9.99)</button>
+    <button id="consent">Give consent</button>
+    <button id="in-app-trigger">In-app trigger level=7</button>
+    <button id="in-app-event">In-app event checkout_done</button>
+    <h2>Events</h2>
+    <div id="log"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
