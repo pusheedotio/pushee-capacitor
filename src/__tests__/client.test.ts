@@ -191,6 +191,24 @@ describe('consent', () => {
     expect(plugin.methods()).toEqual(['configure', 'trackEvent']);
   });
 
+  it('reports the consent state through isConsentGiven', async () => {
+    const stored = setUp();
+    stored.plugin.consentGiven = true;
+    await stored.pushee.init({ appKey: 'pk_a', consentRequired: true });
+    expect(stored.pushee.isConsentGiven()).toBe(true);
+    await stored.pushee.setConsentGiven(false);
+    expect(stored.pushee.isConsentGiven()).toBe(false);
+
+    const fresh = setUp();
+    await fresh.pushee.init({ appKey: 'pk_a', consentRequired: true });
+    expect(fresh.pushee.isConsentGiven()).toBe(false);
+
+    const off = setUp();
+    off.plugin.consentGiven = false;
+    await off.pushee.init({ appKey: 'pk_a' });
+    expect(off.pushee.isConsentGiven()).toBe(true);
+  });
+
   it('stops sending after consent is revoked', async () => {
     const { plugin, pushee } = setUp();
     plugin.consentGiven = true;

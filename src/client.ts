@@ -51,6 +51,8 @@ export interface PusheeApi {
   trackNotificationEvent(notificationId: string, type: PusheeEventType, action?: string | null): Promise<void>;
   /** With `consentRequired`: starts (true) or stops (false) talking to Pushee. Persisted on the device. */
   setConsentGiven(given: boolean): Promise<void>;
+  /** Whether privacy consent is given (always `true` without `consentRequired`). Read it after `init()` resolved: before, the stored answer is not loaded yet. */
+  isConsentGiven(): boolean;
   /** iOS: registers a running Live Activity's update token (lowercase hex) under `activityId`. Elsewhere: rejects with `unsupported_platform`. */
   enterLiveActivity(activityId: string, activityType: string, token: string): Promise<void>;
   /** iOS: removes this device's token for an ended Live Activity. */
@@ -275,6 +277,10 @@ export function createPushee(plugin: PusheeNativePlugin, getPlatform: () => stri
         throw new PusheeError('invalid_argument', 'action must be 1 to 64 characters.');
       }
       await consented(() => plugin.trackNotificationEvent({ notificationId, type, action }));
+    },
+
+    isConsentGiven() {
+      return !consentPending();
     },
 
     async setConsentGiven(given) {

@@ -102,6 +102,7 @@ curl -X POST https://pushee.io/api/v1/notifications \
 | `Pushee.trackEvent(name, properties?, value?)` | Custom event. Validated locally (`invalid_event`, never queued), batched, attributed to a Pushee notification opened in the last 24 hours. iOS and Android. |
 | `Pushee.trackNotificationEvent(notificationId, type, action?)` | `received` / `opened` / `clicked`; the SDK reports `received` and `clicked` itself. iOS and Android. |
 | `Pushee.setConsentGiven(given)` | With `consentRequired`. Persisted on the device. |
+| `Pushee.isConsentGiven()` | Whether consent is given (always `true` without `consentRequired`); read it after `init()` resolved. |
 | `Pushee.addNotificationReceivedListener(fn)` / `addNotificationOpenedListener(fn)` | Return `{ remove() }`. iOS and Android. The notification has `launchUrl` (`string \| null`, also kept in `data` on Android) and `silent` (`true` for a background push that showed nothing). |
 | `Pushee.getSubscriberId(): Promise<string \| null>` | Safe to send to YOUR backend. |
 | `Pushee.flush()` | Resolves when queued work that can run now has finished. |

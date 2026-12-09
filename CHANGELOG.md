@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.0
+
+- `Pushee.isConsentGiven()` tells whether consent was given (with `requiresConsent: true`), so the app can show the saved answer after a restart.
+
 ## 1.4.0
 
 - In-app messages on the web: `Pushee.inAppMessages` (`addTrigger`, `addTriggers`, `removeTrigger`, `removeTriggers`, `clearTriggers`, `triggerEvent`, `pause`, `resume`, `addClickListener`) now delegates to the web SDK's `Pushee.inAppMessages` (needs `pushee-web.js` 1.2.0) instead of rejecting with `unsupported_platform`. Click events arrive in the same `{ messageId, buttonId, action }` shape as on iOS and Android. The web SDK only shows in-app messages to browsers subscribed to push. Triggers and the pause switch set before consent are kept and handed over when the web SDK starts. An older `pushee-web.js` still rejects with `unsupported_platform`.
