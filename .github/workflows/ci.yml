@@ -10,17 +10,12 @@ on:
   pull_request:
   workflow_dispatch:
   workflow_call:
-    inputs:
-      ref:
-        description: Git ref to test (the release workflow passes the tag)
-        type: string
-        default: ''
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ inputs.ref || github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -39,7 +34,6 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ inputs.ref }}
           path: capacitor
       - uses: actions/checkout@v5
         with:
@@ -76,7 +70,6 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ inputs.ref }}
           path: capacitor
       - name: Android SDK version the plugin compiles against
         id: android-sdk
@@ -112,7 +105,6 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ inputs.ref }}
           path: capacitor
       - uses: actions/checkout@v5
         with:
