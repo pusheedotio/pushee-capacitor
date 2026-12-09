@@ -1,6 +1,6 @@
 {
   "name": "@pushee/capacitor",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Pushee push notifications for Capacitor apps (iOS via the Pushee Swift SDK, Android via the Pushee Android SDK, web via Web Push).",
   "license": "MIT",
   "author": "Pixel & Process UG (haftungsbeschränkt)",

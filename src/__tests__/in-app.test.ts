@@ -1,7 +1,6 @@
 import { createPushee, type PusheeApi } from '../client';
 import { PusheeError } from '../errors';
 import { normalizeClick } from '../in-app';
-import { PusheeWeb } from '../web';
 import { FakePlugin, settle } from './fake-plugin';
 
 function setUp(platform = 'android'): { plugin: FakePlugin; pushee: PusheeApi } {
@@ -109,48 +108,31 @@ describe('inAppMessages triggers', () => {
 });
 
 describe('inAppMessages on the web', () => {
-  it('rejects every call with unsupported_platform without calling the plugin', async () => {
+  it('hands every call to the web plugin like on the native platforms', async () => {
     const { plugin, pushee } = setUp('web');
     await pushee.init({ appKey: 'pk_test' });
     const m = pushee.inAppMessages;
-    for (const call of [
-      () => m.addTrigger('a', 1),
-      () => m.addTriggers({ a: 1 }),
-      () => m.removeTrigger('a'),
-      () => m.removeTriggers(['a']),
-      () => m.clearTriggers(),
-      () => m.triggerEvent('a'),
-      () => m.pause(),
-      () => m.resume(),
-    ]) {
-      expect((await rejection(call())).code).toBe('unsupported_platform');
-    }
-    expect(inAppCalls(plugin)).toEqual([]);
+    await m.addTrigger('a', 1);
+    await m.removeTriggers(['a']);
+    await m.clearTriggers();
+    await m.triggerEvent('a');
+    await m.pause();
+    expect(inAppCalls(plugin)).toEqual([
+      ['inAppAddTriggers', { triggers: { a: 1 } }],
+      ['inAppRemoveTriggers', { keys: ['a'] }],
+      ['inAppClearTriggers', undefined],
+      ['inAppTriggerEvent', { name: 'a' }],
+      ['inAppSetPaused', { paused: true }],
+    ]);
   });
 
-  it('returns a click listener that is never called', async () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+  it('listens for clicks from the web plugin', async () => {
     const { plugin, pushee } = setUp('web');
     const listener = jest.fn();
-    const sub = pushee.inAppMessages.addClickListener(listener);
+    pushee.inAppMessages.addClickListener(listener);
     await settle();
-    expect(plugin.listeners.get('inAppMessageClicked')).toBeUndefined();
-    sub.remove();
-    expect(warn).toHaveBeenCalled();
-    warn.mockRestore();
-  });
-
-  it('the web plugin itself rejects direct calls', async () => {
-    const web = new PusheeWeb();
-    for (const call of [
-      () => web.inAppAddTriggers(),
-      () => web.inAppRemoveTriggers(),
-      () => web.inAppClearTriggers(),
-      () => web.inAppTriggerEvent(),
-      () => web.inAppSetPaused(),
-    ]) {
-      expect((await rejection(call())).code).toBe('unsupported_platform');
-    }
+    plugin.emit('inAppMessageClicked', { messageId: 'm', buttonId: 'b', action: { type: 'dismiss' } });
+    expect(listener).toHaveBeenCalledWith({ messageId: 'm', buttonId: 'b', action: { type: 'dismiss' } });
   });
 });
 

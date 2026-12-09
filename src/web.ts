@@ -1,6 +1,6 @@
 import { WebPlugin } from '@capacitor/core';
 
-import type { NativeIdentity, NativeInboxMessage, NativeInboxPage, NativeInitOptions, PusheeNativePlugin } from './definitions';
+import type { NativeIdentity, NativeInAppClick, NativeInboxMessage, NativeInboxPage, NativeInitOptions, PusheeNativePlugin } from './definitions';
 import { PusheeError, type PusheeErrorCode } from './errors';
 
 /** The parts of the Pushee web SDK (`/sdk/pushee-web.js`, global `Pushee`) this plugin uses. */
@@ -13,6 +13,23 @@ export interface PusheeWebSdk {
   getSubscriberId(): Promise<string | null>;
   /** The Message Center (pushee-web.js with the inbox); absent in older web SDKs. */
   inbox?: PusheeWebInbox;
+  /** In-app messages (pushee-web.js 1.2.0); absent in older web SDKs. */
+  inAppMessages?: PusheeWebInAppMessages;
+}
+
+/**
+ * `Pushee.inAppMessages` of the web SDK. The calls are synchronous and throw an `Error` with
+ * `code: 'invalid_argument'` for a bad key or value.
+ */
+export interface PusheeWebInAppMessages {
+  addTriggers(triggers: Record<string, string | number | boolean>): void;
+  removeTriggers(keys: string[]): void;
+  clearTriggers(): void;
+  triggerEvent(name: string): void;
+  pause(): void;
+  resume(): void;
+  /** `listener({ messageId, buttonId, action })` before the web SDK performs the action; returns a remover. */
+  addClickListener(listener: (click: NativeInAppClick) => void): () => void;
 }
 
 /** `Pushee.inbox` of the web SDK: same retry and 401 rules as its other device calls. */
@@ -45,12 +62,16 @@ function failed(error: unknown): PusheeError {
  * The web implementation: delegates to the Pushee web SDK (Web Push), served at
  * `https://pushee.io/sdk/pushee-web.js`. The script is loaded on `init` unless the page already has a
  * global `Pushee` (for example from your own bundle). Custom events, delivery events, the identity
- * hash provider and Live Activities are not part of the web SDK.
+ * hash provider and Live Activities are not part of the web SDK. In-app messages go to the web
+ * SDK's `Pushee.inAppMessages`, which shows them to browsers subscribed to push.
  */
 export class PusheeWeb extends WebPlugin implements PusheeNativePlugin {
   private sdk: PusheeWebSdk | null = null;
   private options: NativeInitOptions | null = null;
   private started: Promise<void> | null = null;
+  /** In-app state set before the web SDK runs (consent pending), handed over when it starts. */
+  private pendingTriggers: Record<string, string | number | boolean> = {};
+  private pendingPaused = false;
 
   constructor(private readonly loadSdk: (src: string) => Promise<PusheeWebSdk> = loadScript) {
     super();
@@ -144,25 +165,43 @@ export class PusheeWeb extends WebPlugin implements PusheeNativePlugin {
     throw liveActivitiesUnsupported();
   }
 
-  // In-app messages: the web SDK does not show them (the JS layer answers before calling here).
-  async inAppAddTriggers(): Promise<void> {
-    throw inAppUnsupported();
+  // In-app messages: the web SDK's `Pushee.inAppMessages` (local state only, nothing is sent).
+  async inAppAddTriggers(options: { triggers: Record<string, string | number | boolean> }): Promise<void> {
+    if (this.sdk === null) {
+      Object.assign(this.pendingTriggers, options.triggers);
+      return;
+    }
+    this.inApp((m) => m.addTriggers(options.triggers));
   }
 
-  async inAppRemoveTriggers(): Promise<void> {
-    throw inAppUnsupported();
+  async inAppRemoveTriggers(options: { keys: string[] }): Promise<void> {
+    if (this.sdk === null) {
+      for (const key of options.keys) delete this.pendingTriggers[key];
+      return;
+    }
+    this.inApp((m) => m.removeTriggers(options.keys));
   }
 
   async inAppClearTriggers(): Promise<void> {
-    throw inAppUnsupported();
+    if (this.sdk === null) {
+      this.pendingTriggers = {};
+      return;
+    }
+    this.inApp((m) => m.clearTriggers());
   }
 
-  async inAppTriggerEvent(): Promise<void> {
-    throw inAppUnsupported();
+  async inAppTriggerEvent(options: { name: string }): Promise<void> {
+    // Before the web SDK runs there is no session to show anything in; the event has no effect (like native).
+    if (this.sdk === null) return;
+    this.inApp((m) => m.triggerEvent(options.name));
   }
 
-  async inAppSetPaused(): Promise<void> {
-    throw inAppUnsupported();
+  async inAppSetPaused(options: { paused: boolean }): Promise<void> {
+    if (this.sdk === null) {
+      this.pendingPaused = options.paused;
+      return;
+    }
+    this.inApp((m) => (options.paused ? m.pause() : m.resume()));
   }
 
   async getSubscriberId(): Promise<{ subscriberId: string | null }> {
@@ -211,6 +250,7 @@ export class PusheeWeb extends WebPlugin implements PusheeNativePlugin {
         const sdk = await this.loadSdk('https://pushee.io/sdk/pushee-web.js');
         await sdk.init({ appKey: options.appKey, prompt: false, serviceWorkerPath: options.serviceWorkerPath });
         this.sdk = sdk;
+        this.startInApp(sdk);
       })();
       const attempt = this.started;
       attempt.catch(() => {
@@ -220,6 +260,34 @@ export class PusheeWeb extends WebPlugin implements PusheeNativePlugin {
     return this.started.catch((e: unknown) => {
       throw failed(e);
     });
+  }
+
+  /** Forwards the web SDK's in-app clicks as `inAppMessageClicked` and hands over the pending state. */
+  private startInApp(sdk: PusheeWebSdk): void {
+    const inApp = sdk.inAppMessages;
+    if (inApp === undefined) return;
+    inApp.addClickListener((click) => this.notifyListeners('inAppMessageClicked', click));
+    try {
+      if (Object.keys(this.pendingTriggers).length > 0) inApp.addTriggers(this.pendingTriggers);
+      if (this.pendingPaused) inApp.pause();
+    } catch {
+      // Checked in TypeScript before they were kept; nothing to report this late.
+    }
+    this.pendingTriggers = {};
+    this.pendingPaused = false;
+  }
+
+  /** Runs a web SDK in-app call; its `invalid_argument` errors keep their code. */
+  private inApp(fn: (inApp: PusheeWebInAppMessages) => void): void {
+    const inApp = this.requireSdk().inAppMessages;
+    if (inApp === undefined) {
+      throw new PusheeError('unsupported_platform', 'This Pushee web SDK has no in-app messages; serve pushee-web.js 1.2.0 or newer.');
+    }
+    try {
+      fn(inApp);
+    } catch (e) {
+      throw webSdkFailed(e, 'The in-app call failed.');
+    }
   }
 
   private requireSdk(): PusheeWebSdk {
@@ -234,7 +302,7 @@ export class PusheeWeb extends WebPlugin implements PusheeNativePlugin {
     try {
       return await fn(inbox);
     } catch (e) {
-      throw inboxFailed(e);
+      throw webSdkFailed(e, 'The inbox call failed.');
     }
   }
 
@@ -254,12 +322,12 @@ const WEB_CODES: Record<string, PusheeErrorCode> = {
   unsupported: 'unsupported_platform',
 };
 
-/** A web SDK inbox error (`Error` with `code`, `status`, `fields`) as a PusheeError. */
-function inboxFailed(error: unknown): PusheeError {
+/** A web SDK inbox or in-app error (`Error` with `code`, `status`, `fields`) as a PusheeError. */
+function webSdkFailed(error: unknown, fallback: string): PusheeError {
   if (error instanceof PusheeError) return error;
   const e = (error ?? {}) as { message?: unknown; code?: unknown; status?: unknown; fields?: unknown };
   const code = (typeof e.code === 'string' ? WEB_CODES[e.code] : undefined) ?? 'request_failed';
-  const message = typeof e.message === 'string' && e.message !== '' ? e.message.replace(/^Pushee: /, '') : 'The inbox call failed.';
+  const message = typeof e.message === 'string' && e.message !== '' ? e.message.replace(/^Pushee: /, '') : fallback;
   const status = typeof e.status === 'number' ? e.status : null;
   const fields = Array.isArray(e.fields) ? e.fields.filter((f): f is string => typeof f === 'string') : [];
   return new PusheeError(code, message, status, fields);
@@ -291,8 +359,4 @@ export function loadScript(src: string): Promise<PusheeWebSdk> {
     script.onerror = () => reject(new PusheeError('request_failed', `Could not load ${src}.`));
     document.head.appendChild(script);
   });
-}
-
-function inAppUnsupported(): PusheeError {
-  return new PusheeError('unsupported_platform', 'In-app messages are shown on iOS and Android; the web SDK does not show them.');
 }

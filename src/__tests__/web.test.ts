@@ -1,4 +1,4 @@
-import type { NativeInitOptions } from '../definitions';
+import type { NativeInAppClick, NativeInitOptions } from '../definitions';
 import { PusheeError } from '../errors';
 import { loadScript, PusheeWeb, type PusheeWebSdk } from '../web';
 
@@ -247,5 +247,98 @@ describe('web inbox', () => {
     await expect(web.inboxUnreadCount()).rejects.toMatchObject({ code: 'not_initialized' });
     await web.configure(OPTIONS);
     await expect(web.inboxUnreadCount()).rejects.toMatchObject({ code: 'unsupported_platform' });
+  });
+});
+
+describe('web in-app messages', () => {
+  function inAppSdk(overrides: Partial<NonNullable<PusheeWebSdk['inAppMessages']>> = {}) {
+    const calls: Array<[string, unknown[]]> = [];
+    const clickListeners: Array<(click: NativeInAppClick) => void> = [];
+    const track =
+      (name: string) =>
+      (...args: unknown[]): void => {
+        calls.push([name, args]);
+      };
+    const inAppMessages = {
+      addTriggers: track('addTriggers'),
+      removeTriggers: track('removeTriggers'),
+      clearTriggers: track('clearTriggers'),
+      triggerEvent: track('triggerEvent'),
+      pause: track('pause'),
+      resume: track('resume'),
+      addClickListener: (listener: (click: NativeInAppClick) => void) => {
+        clickListeners.push(listener);
+        const remove = () => undefined;
+        return Object.assign(remove, { remove });
+      },
+      ...overrides,
+    };
+    const click = (c: NativeInAppClick) => clickListeners.forEach((l) => l(c));
+    return { sdk: fakeSdk({ inAppMessages }), calls, click };
+  }
+
+  it('delegates every in-app call to the web SDK', async () => {
+    const { sdk, calls } = inAppSdk();
+    const web = new PusheeWeb(async () => sdk);
+    await web.configure(OPTIONS);
+    await web.inAppAddTriggers({ triggers: { level: 7, plan: 'free' } });
+    await web.inAppRemoveTriggers({ keys: ['level'] });
+    await web.inAppClearTriggers();
+    await web.inAppTriggerEvent({ name: 'checkout_done' });
+    await web.inAppSetPaused({ paused: true });
+    await web.inAppSetPaused({ paused: false });
+    expect(calls).toEqual([
+      ['addTriggers', [{ level: 7, plan: 'free' }]],
+      ['removeTriggers', [['level']]],
+      ['clearTriggers', []],
+      ['triggerEvent', ['checkout_done']],
+      ['pause', []],
+      ['resume', []],
+    ]);
+  });
+
+  it('forwards web SDK clicks as inAppMessageClicked, in the native payload shape', async () => {
+    const { sdk, click } = inAppSdk();
+    const web = new PusheeWeb(async () => sdk);
+    const listener = jest.fn();
+    await web.addListener('inAppMessageClicked', listener);
+    await web.configure(OPTIONS);
+    const payload = { messageId: '9b2f', buttonId: 'upgrade', action: { type: 'deep_link', url: 'myapp://upgrade' } };
+    click(payload);
+    expect(listener).toHaveBeenCalledWith(payload);
+  });
+
+  it('keeps triggers and the pause switch set before consent and hands them over on start', async () => {
+    const { sdk, calls } = inAppSdk();
+    const web = new PusheeWeb(async () => sdk);
+    await web.configure({ ...OPTIONS, consentRequired: true });
+    await web.inAppAddTriggers({ triggers: { a: 1, b: true } });
+    await web.inAppRemoveTriggers({ keys: ['a'] });
+    await web.inAppAddTriggers({ triggers: { c: 'x' } });
+    await web.inAppTriggerEvent({ name: 'too_early' });
+    await web.inAppSetPaused({ paused: true });
+    expect(calls).toEqual([]);
+
+    await web.setConsentGiven({ given: true });
+    expect(calls).toEqual([
+      ['addTriggers', [{ b: true, c: 'x' }]],
+      ['pause', []],
+    ]);
+  });
+
+  it('keeps the code of web SDK errors and rejects with an old web SDK without in-app messages', async () => {
+    const { sdk } = inAppSdk({
+      triggerEvent: () => {
+        throw Object.assign(new Error('Pushee: event names are 1 to 64 characters'), { code: 'invalid_argument', status: null, fields: [] });
+      },
+    });
+    const web = new PusheeWeb(async () => sdk);
+    await web.configure(OPTIONS);
+    await expect(web.inAppTriggerEvent({ name: 'x' })).rejects.toMatchObject({ code: 'invalid_argument', message: 'event names are 1 to 64 characters' });
+
+    const old = new PusheeWeb(async () => fakeSdk());
+    await old.configure(OPTIONS);
+    await expect(old.inAppAddTriggers({ triggers: { a: 1 } })).rejects.toMatchObject({ code: 'unsupported_platform' });
+    await expect(old.inAppSetPaused({ paused: true })).rejects.toMatchObject({ code: 'unsupported_platform' });
   });
 });

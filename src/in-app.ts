@@ -8,10 +8,10 @@ export const MAX_TRIGGER_VALUE_LENGTH = 256;
 
 /**
  * `Pushee.inAppMessages`: modals, banners, full-screen takeovers and cards shown inside the running
- * app by the native SDK (iOS: the Swift SDK, Android: the Android SDK). It fetches the messages when
- * a session starts and shows one when its triggers hold; these calls feed it the app's state.
- * Triggers and events are local only: nothing is sent to Pushee. Not available on the web
- * (`unsupported_platform`).
+ * app by the native SDK (iOS: the Swift SDK, Android: the Android SDK, web: the web SDK's
+ * `Pushee.inAppMessages`, which shows them to browsers subscribed to push). It fetches the messages
+ * when a session starts and shows one when its triggers hold; these calls feed it the app's state.
+ * Triggers and events are local only: nothing is sent to Pushee.
  */
 export interface PusheeInAppMessagesApi {
   /**
@@ -33,7 +33,7 @@ export interface PusheeInAppMessagesApi {
   resume(): Promise<void>;
   /**
    * Called with the message id, the button id and its action when a button is tapped. The native
-   * SDK performs the action itself (opens the URL, sets the tag, ...); the listener runs alongside it.
+   * (or web) SDK performs the action itself (opens the URL, sets the tag, ...); the listener runs alongside it.
    */
   addClickListener(listener: (event: PusheeInAppClickEvent) => void): Subscription;
 }
@@ -41,8 +41,6 @@ export interface PusheeInAppMessagesApi {
 export interface InAppDeps {
   /** Runs a native call once `init` succeeded (else rejects with `not_initialized`); maps errors. */
   initialized<T>(call: () => Promise<T>): Promise<T>;
-  /** `ios`, `android` or `web`. */
-  platform(): string;
   /** Adds a native event listener; the subscription removes it. */
   listen(event: 'inAppMessageClicked', listener: (payload: unknown) => void): Subscription;
   warn(message: string): void;
@@ -120,12 +118,7 @@ export function normalizeClick(raw: unknown): PusheeInAppClickEvent | null {
 
 /** Builds `Pushee.inAppMessages` on top of the native plugin. */
 export function createInAppMessages(plugin: PusheeNativePlugin, deps: InAppDeps): PusheeInAppMessagesApi {
-  const run = async (call: () => Promise<void>): Promise<void> => {
-    if (deps.platform() === 'web') {
-      throw new PusheeError('unsupported_platform', 'In-app messages are shown on iOS and Android; the web SDK does not show them.');
-    }
-    await deps.initialized(call);
-  };
+  const run = (call: () => Promise<void>): Promise<void> => deps.initialized(call);
 
   return {
     async addTrigger(key, value) {
@@ -171,10 +164,6 @@ export function createInAppMessages(plugin: PusheeNativePlugin, deps: InAppDeps)
 
     addClickListener(listener) {
       if (typeof listener !== 'function') throw new PusheeError('invalid_argument', 'addClickListener() needs a function.');
-      if (deps.platform() === 'web') {
-        deps.warn('In-app messages are not shown on the web; the click listener is never called.');
-        return { remove() {} };
-      }
       return deps.listen('inAppMessageClicked', (payload) => {
         const click = normalizeClick(payload);
         if (click === null) {

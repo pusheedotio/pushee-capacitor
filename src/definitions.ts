@@ -92,9 +92,9 @@ export interface PusheeNativePlugin {
   inboxDelete(options: { messageId: string }): Promise<void>;
   /**
    * In-app messages, shown by the native SDK (Swift `pushee.inAppMessages`, Android
-   * `Pushee.getInAppMessages()`). Local state only; the web layer rejects with `unsupported_platform`.
-   * iOS keeps triggers and the pause switch set before the SDK started (consent pending) and hands
-   * them over when it starts.
+   * `Pushee.getInAppMessages()`, web `Pushee.inAppMessages` of pushee-web.js 1.2.0). Local state
+   * only. iOS and the web keep triggers and the pause switch set before the SDK started (consent
+   * pending) and hand them over when it starts.
    */
   inAppAddTriggers(options: { triggers: Record<string, string | number | boolean> }): Promise<void>;
   inAppRemoveTriggers(options: { keys: string[] }): Promise<void>;

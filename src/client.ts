@@ -76,9 +76,9 @@ export interface PusheeApi {
    */
   readonly inbox: PusheeInboxApi;
   /**
-   * In-app messages (iOS and Android; the web rejects with `unsupported_platform`): triggers,
-   * `triggerEvent`, `pause` / `resume` and a click listener. The native SDK fetches and shows the
-   * messages; nothing is fetched or shown without consent in consent mode.
+   * In-app messages (iOS, Android and the web): triggers, `triggerEvent`, `pause` / `resume` and a
+   * click listener. The native SDK (on the web: the web SDK, for browsers subscribed to push)
+   * fetches and shows the messages; nothing is fetched or shown without consent in consent mode.
    */
   readonly inAppMessages: PusheeInAppMessagesApi;
 }
@@ -352,7 +352,6 @@ export function createPushee(plugin: PusheeNativePlugin, getPlatform: () => stri
         await requireInit();
         return native(call);
       },
-      platform: getPlatform,
       listen: (event, listener) => listen<unknown>(event, listener),
       warn,
     }),
