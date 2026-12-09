@@ -18,6 +18,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # The Swift SDK release whose sources the npm package bundles; the same value as in ci.yml.
+  SWIFT_SDK_TAG: '1.2.0'
+
 concurrency:
   group: release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
@@ -46,16 +50,10 @@ jobs:
         with:
           ref: refs/tags/${{ env.TAG }}
           path: capacitor
-      - name: Swift SDK release the package bundles
-        id: swift
-        run: |
-          tag="$(sed -nE "s/^  SWIFT_SDK_TAG: '([^']+)'.*/\1/p" .github/workflows/ci.yml)"
-          [ -n "$tag" ] || { echo "::error::SWIFT_SDK_TAG not found in .github/workflows/ci.yml"; exit 1; }
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v5
         with:
           repository: ${{ github.repository_owner }}/pushee-swift
-          ref: ${{ steps.swift.outputs.tag }}
+          ref: ${{ env.SWIFT_SDK_TAG }}
           path: swift
       - name: Check tag, version and CHANGELOG
         id: check
