@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.1
+
+- Built with TypeScript 6. The standalone Android build uses Android Gradle Plugin 9.5 and Gradle 9.9 (apps use their own). No API change.
+
 ## 1.5.0
 
 - `Pushee.isConsentGiven()` tells whether consent was given (with `requiresConsent: true`), so the app can show the saved answer after a restart.

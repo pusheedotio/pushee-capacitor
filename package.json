@@ -1,6 +1,6 @@
 {
   "name": "@pushee/capacitor",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "Pushee push notifications for Capacitor apps (iOS via the Pushee Swift SDK, Android via the Pushee Android SDK, web via Web Push).",
   "license": "MIT",
   "author": "Pixel & Process UG (haftungsbeschränkt)",
@@ -61,9 +61,9 @@
     "@capacitor/android": "^8.6.3",
     "@capacitor/core": "^8.3.5",
     "@types/jest": "^30.0.0",
-    "@types/node": "^22.20.7",
+    "@types/node": "^22.20.8",
     "jest": "^30.5.2",
     "ts-jest": "29.4",
-    "typescript": "^5.9.3"
+    "typescript": "^6.0.3"
   }
 }
