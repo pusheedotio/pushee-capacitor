@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0
+
+- Bundles the Swift SDK 1.3.0 and builds against `io.pushee:pushee-android` 1.4.0 (needed by this release). Both log tags the server left out at warning level: when the project declared a type for a tag key and a value does not fit it, that tag is not stored and the others are. `setTags` still resolves with the device's tag set.
+- Android: `io.pushee:pushee-android` 1.3.0 and newer need `compileSdk` 36, Android Gradle Plugin 8.9.1 or newer and Kotlin 2.1 or newer in the app.
+- Development dependencies: `@capacitor/core` and `@capacitor/android` 8.7.1.
+
 ## 1.5.1
 
 - Built with TypeScript 6. The standalone Android build uses Android Gradle Plugin 9.5 and Gradle 9.9 (apps use their own). No API change.

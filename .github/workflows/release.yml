@@ -15,7 +15,7 @@ permissions:
 
 env:
   # The Swift SDK release whose sources the npm package bundles; the same value as in ci.yml.
-  SWIFT_SDK_TAG: '1.2.0'
+  SWIFT_SDK_TAG: '1.3.0'
 
 concurrency:
   group: release-${{ github.ref_name }}

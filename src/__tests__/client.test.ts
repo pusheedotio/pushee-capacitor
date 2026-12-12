@@ -343,7 +343,7 @@ describe('native bridges', () => {
     expect(java).toContain('out.put("silent", n.getSilent());');
     expect(java).toContain('.openLaunchUrl(openLaunchUrl)');
     expect(java).toContain('config.getBoolean("openLaunchUrl", true)');
-    expect(source('android/build.gradle')).toContain(": '1.2.0'");
+    expect(source('android/build.gradle')).toContain(": '1.4.0'");
   });
 });
 

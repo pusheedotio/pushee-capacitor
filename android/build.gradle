@@ -2,7 +2,7 @@ ext {
     junitVersion = project.hasProperty('junitVersion') ? rootProject.ext.junitVersion : '4.13.2'
     androidxAppCompatVersion = project.hasProperty('androidxAppCompatVersion') ? rootProject.ext.androidxAppCompatVersion : '1.7.1'
     // The Pushee Android SDK this plugin bridges (Maven Central: io.pushee:pushee-android).
-    pusheeAndroidVersion = project.hasProperty('pusheeAndroidVersion') ? rootProject.ext.pusheeAndroidVersion : '1.2.0'
+    pusheeAndroidVersion = project.hasProperty('pusheeAndroidVersion') ? rootProject.ext.pusheeAndroidVersion : '1.4.0'
 }
 
 buildscript {
